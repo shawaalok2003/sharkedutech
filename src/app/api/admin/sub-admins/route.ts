@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { authOptions, invalidateAdminPermCache } from "@/lib/auth";
 import { sendAdminInviteEmail } from "@/lib/email";
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -102,6 +102,7 @@ export async function POST(request: Request) {
         }
 
         // Send Verification & Access Email
+        invalidateAdminPermCache(user.id);
         const inviterName = session.user.name || session.user.email || 'Super Admin';
         const emailSent = await sendAdminInviteEmail(email, permissions, inviteToken, inviterName);
 
@@ -208,6 +209,7 @@ export async function DELETE(request: Request) {
                 inviteToken: null
             }
         });
+        invalidateAdminPermCache(id);
 
         return NextResponse.json({ message: 'Admin access revoked successfully' });
     } catch (error) {

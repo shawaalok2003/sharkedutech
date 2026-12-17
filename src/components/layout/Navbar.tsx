@@ -140,7 +140,7 @@ export function Navbar() {
                                     </Button>
                                 </div>
                                 <div className={styles.dropdownContent}>
-                                    <Link href="/auth/signin?type=admin" className={styles.dropdownItem}>
+                                    <Link href="/admin/login" className={styles.dropdownItem}>
                                         🛡️ Super Admin Portal
                                     </Link>
                                     <Link href="/admissions/auth/signin" className={styles.dropdownItem}>

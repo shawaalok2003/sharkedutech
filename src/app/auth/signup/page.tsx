@@ -150,7 +150,7 @@ function SignupForm() {
                         });
 
                         if (signInRes?.error) {
-                            router.push(isAdminSignup ? "/auth/signin?type=admin" : "/auth/signin");
+                            router.push(isAdminSignup ? "/admin/login" : "/auth/signin");
                             return;
                         }
 
@@ -253,7 +253,7 @@ function SignupForm() {
 
                     <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.88rem', color: '#64748b' }}>
                         {isAdminSignup ? (
-                            <p>Already have an Admin account? <Link href="/auth/signin?type=admin" style={{ color: '#001736', fontWeight: 700, textDecoration: 'none' }}>Admin Sign In</Link></p>
+                            <p>Already have an Admin account? <Link href="/admin/login" style={{ color: '#001736', fontWeight: 700, textDecoration: 'none' }}>Admin Sign In</Link></p>
                         ) : (
                             <>
                                 <p>Hiring for Employers? <Link href="/auth/signup/employer" style={{ color: '#2563eb', fontWeight: 700, textDecoration: 'none' }}>Employer Signup</Link></p>

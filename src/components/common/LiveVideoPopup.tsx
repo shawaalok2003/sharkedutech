@@ -39,8 +39,9 @@ export function LiveVideoPopup() {
     );
 
     const checkLiveVideos = async () => {
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
         try {
-            const res = await fetch("/api/live-videos", { cache: "no-store" });
+            const res = await fetch("/api/live-videos");
             const data = await res.json();
             if (data?.videos && data.videos.length > 0) {
                 // Strictly check for an actively streaming live video (NOT recorded)

@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getServerSession } from "next-auth";
 import { prisma } from '@/lib/prisma';
 import { authOptions } from "@/lib/auth";
 import { extractYouTubeId, getYouTubeThumbnail } from '@/lib/videoUtils';
+import { serverCache } from '@/lib/serverCache';
 
 export async function GET(
     request: Request,
@@ -119,6 +121,10 @@ export async function PATCH(
             data: updateData
         });
 
+        serverCache.invalidate('live-videos:');
+        revalidatePath('/');
+        revalidatePath('/admin');
+
         return NextResponse.json({
             success: true,
             video: updated,
@@ -145,6 +151,10 @@ export async function DELETE(
         await prisma.liveVideo.delete({
             where: { id }
         });
+
+        serverCache.invalidate('live-videos:');
+        revalidatePath('/');
+        revalidatePath('/admin');
 
         return NextResponse.json({
             success: true,

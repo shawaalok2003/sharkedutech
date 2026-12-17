@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { serverCache } from '@/lib/serverCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +76,7 @@ export async function PUT(
             }
         });
 
+        serverCache.invalidate('jobs:');
         return NextResponse.json(updatedJob);
     } catch (error: any) {
         console.error('Update job error:', error);
@@ -113,6 +115,7 @@ export async function DELETE(
             prisma.job.delete({ where: { id } })
         ]);
 
+        serverCache.invalidate('jobs:');
         revalidatePath('/admin/jobs');
         revalidatePath('/jobs');
         revalidatePath('/');

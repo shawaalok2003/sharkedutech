@@ -150,6 +150,9 @@ export function HeroSection() {
                             src={slide.url}
                             alt={slide.alt}
                             className={styles.slideImage}
+                            loading={idx === 0 ? "eager" : "lazy"}
+                            fetchPriority={idx === 0 ? "high" : "low"}
+                            decoding="async"
                         />
                     </div>
                 ))}

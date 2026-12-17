@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -25,7 +26,29 @@ async function deleteAdmission(formData: FormData) {
 export default async function AdmissionsAdminPage() {
     const admissions = await prisma.admissionApplication.findMany({
         orderBy: { createdAt: "desc" },
-        include: { student: true, college: true, course: true }
+        select: {
+            id: true,
+            percentage: true,
+            entranceScore: true,
+            status: true,
+            createdAt: true,
+            student: {
+                select: {
+                    name: true,
+                    email: true,
+                },
+            },
+            college: {
+                select: {
+                    name: true,
+                },
+            },
+            course: {
+                select: {
+                    title: true,
+                },
+            },
+        },
     });
 
     return (
@@ -75,9 +98,9 @@ export default async function AdmissionsAdminPage() {
                                 </td>
                                 <td style={{ padding: "1rem" }}>
                                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                                        <a href={`/admin/admissions/${admission.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
+                                        <Link href={`/admin/admissions/${admission.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
                                             Edit Details
-                                        </a>
+                                        </Link>
                                         <form action={deleteAdmission}>
                                             <input type="hidden" name="admissionId" value={admission.id} />
                                             <button

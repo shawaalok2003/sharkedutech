@@ -877,11 +877,17 @@ export const OPPORTUNITIES_DATA = [
 ];
 
 const SEED_MARKER_PATH = path.join(process.cwd(), "prisma", ".opportunities_v2_seeded");
+let seedCheckDone = false;
 
 export async function ensureOpportunitiesSeeded() {
   try {
+    if (seedCheckDone) {
+      return;
+    }
+
     // Respect admin deletions: once v2 opportunities are seeded, never re-create deleted jobs
     if (fs.existsSync(SEED_MARKER_PATH)) {
+      seedCheckDone = true;
       return;
     }
 
@@ -890,6 +896,7 @@ export async function ensureOpportunitiesSeeded() {
       select: { id: true }
     });
     if (existingNewJob) {
+      seedCheckDone = true;
       try { fs.writeFileSync(SEED_MARKER_PATH, new Date().toISOString()); } catch {}
       return;
     }

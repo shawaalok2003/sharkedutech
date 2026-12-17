@@ -131,14 +131,14 @@ export async function POST(request: Request) {
         }
     });
 
-    // Send confirmation email
+    // Send confirmation email asynchronously without blocking response
     if (application.student.email) {
-        await sendAdmissionApplicationEmail(
+        sendAdmissionApplicationEmail(
             application.student.email,
             application.student.name || "Student",
             application.college.name,
             application.course?.title || "Hospitality Course"
-        );
+        ).catch(err => console.error("Failed to dispatch admission application email:", err));
     }
 
     return NextResponse.json(application);

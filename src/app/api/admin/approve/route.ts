@@ -7,33 +7,40 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
     const session = await getServerSession(authOptions as any);
-    const role = (session as any).user.role;
+    const role = (session as any)?.user?.role;
     if (!session || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     try {
-        const jobApps = await prisma.application.findMany({
-            include: {
-                job: { 
-                    select: { 
-                        title: true, 
-                        employer: { select: { companyName: true } } 
-                    } 
+        const [jobApps, admissionApps] = await Promise.all([
+            prisma.application.findMany({
+                select: {
+                    id: true,
+                    adminApproved: true,
+                    createdAt: true,
+                    job: { 
+                        select: { 
+                            title: true, 
+                            employer: { select: { companyName: true } } 
+                        } 
+                    },
+                    applicant: { select: { name: true, email: true } }
                 },
-                applicant: { select: { name: true, email: true } }
-            },
-            orderBy: { createdAt: 'desc' }
-        });
-
-        const admissionApps = await prisma.admissionApplication.findMany({
-            include: {
-                college: { select: { name: true } },
-                student: { select: { name: true, email: true } },
-                course: { select: { title: true } }
-            },
-            orderBy: { createdAt: 'desc' }
-        });
+                orderBy: { createdAt: 'desc' }
+            }),
+            prisma.admissionApplication.findMany({
+                select: {
+                    id: true,
+                    adminApproved: true,
+                    createdAt: true,
+                    college: { select: { name: true } },
+                    student: { select: { name: true, email: true } },
+                    course: { select: { title: true } }
+                },
+                orderBy: { createdAt: 'desc' }
+            })
+        ]);
 
         return NextResponse.json({ jobApps, admissionApps });
     } catch (error) {
@@ -43,7 +50,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
     const session = await getServerSession(authOptions as any);
-    const role = (session as any).user.role;
+    const role = (session as any)?.user?.role;
     if (!session || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

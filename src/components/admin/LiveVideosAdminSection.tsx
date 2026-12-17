@@ -26,12 +26,30 @@ export interface LiveVideo {
     createdAt: string;
 }
 
-export function LiveVideosAdminSection({ compact = false }: { compact?: boolean }) {
-    const [videos, setVideos] = useState<LiveVideo[]>([]);
-    const [stats, setStats] = useState({ total: 0, liveNow: 0, upcoming: 0, recorded: 0 });
-    const [loading, setLoading] = useState(true);
+export interface LiveVideoStats {
+    total: number;
+    liveNow: number;
+    upcoming: number;
+    recorded: number;
+}
+
+export function LiveVideosAdminSection({
+    compact = false,
+    initialVideos,
+    initialStats,
+}: {
+    compact?: boolean;
+    initialVideos?: LiveVideo[];
+    initialStats?: LiveVideoStats;
+}) {
+    const [videos, setVideos] = useState<LiveVideo[]>(initialVideos ?? []);
+    const [stats, setStats] = useState<LiveVideoStats>(
+        initialStats ?? { total: 0, liveNow: 0, upcoming: 0, recorded: 0 }
+    );
+    const [loading, setLoading] = useState(initialVideos === undefined);
     const [statusFilter, setStatusFilter] = useState("ALL");
     const [searchTerm, setSearchTerm] = useState("");
+    const didSkipInitialFetchRef = useRef(initialVideos !== undefined);
 
     // Modal state for Add / Edit
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -93,6 +111,11 @@ export function LiveVideosAdminSection({ compact = false }: { compact?: boolean 
     };
 
     useEffect(() => {
+        if (didSkipInitialFetchRef.current && statusFilter === "ALL" && !searchTerm.trim()) {
+            didSkipInitialFetchRef.current = false;
+            return;
+        }
+        didSkipInitialFetchRef.current = false;
         fetchVideos();
     }, [statusFilter]);
 

@@ -1,7 +1,20 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
 export const dynamic = "force-dynamic";
+
+type AdminApplicationRow = {
+    id: string;
+    name: string;
+    email: string;
+    status: string;
+    createdAt: Date;
+    hasResume: boolean;
+    externalResumeUrl: string | null;
+    hasCoverLetter: boolean;
+    jobTitle: string | null;
+};
 
 async function updateApplicationStatus(formData: FormData) {
     "use server";
@@ -23,10 +36,21 @@ async function deleteApplication(formData: FormData) {
 }
 
 export default async function ApplicationsAdminPage() {
-    const applications = await prisma.application.findMany({
-        orderBy: { createdAt: "desc" },
-        include: { job: true, applicant: true }
-    });
+    const applications = await prisma.$queryRaw<AdminApplicationRow[]>`
+        SELECT
+            a.id,
+            a.name,
+            a.email,
+            a.status,
+            a."createdAt",
+            (a."resumeUrl" IS NOT NULL AND a."resumeUrl" <> '') AS "hasResume",
+            CASE WHEN a."resumeUrl" LIKE 'data:%' THEN NULL ELSE a."resumeUrl" END AS "externalResumeUrl",
+            (a."coverLetter" IS NOT NULL AND a."coverLetter" <> '') AS "hasCoverLetter",
+            j.title AS "jobTitle"
+        FROM "Application" a
+        LEFT JOIN "Job" j ON j.id = a."jobId"
+        ORDER BY a."createdAt" DESC
+    `;
 
     return (
         <div>
@@ -55,32 +79,19 @@ export default async function ApplicationsAdminPage() {
                                     <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{new Date(app.createdAt).toLocaleDateString()}</div>
                                 </td>
                                 <td style={{ padding: "1rem" }}>
-                                    <div style={{ fontWeight: 500 }}>{app.job?.title || "Unknown Job"}</div>
+                                    <div style={{ fontWeight: 500 }}>{app.jobTitle || "Unknown Job"}</div>
                                 </td>
                                 <td style={{ padding: "1rem" }}>
-                                    {app.resumeUrl && (() => {
-                                        const isData = app.resumeUrl.startsWith('data:');
-                                        const getExt = (url: string) => {
-                                            const parts = url.split(';');
-                                            if (parts.length < 2) return 'pdf';
-                                            const mime = parts[0].split(':')[1];
-                                            if (mime === 'application/pdf') return 'pdf';
-                                            if (mime === 'image/jpeg') return 'jpg';
-                                            if (mime === 'image/png') return 'png';
-                                            return mime.split('/')[1] || 'pdf';
-                                        };
-                                        const ext = isData ? getExt(app.resumeUrl) : 'pdf';
-                                        return (
-                                            <a 
-                                                href={app.resumeUrl} 
-                                                download={`resume-${app.name.replace(/\s+/g, '-')}.${ext}`}
-                                                style={{ color: "#2563eb", textDecoration: "underline", marginRight: "0.5rem", fontWeight: 600 }}
-                                            >
-                                                Resume
-                                            </a>
-                                        );
-                                    })()}
-                                    {app.coverLetter && <span style={{ fontSize: "0.875rem", color: "#475569", marginLeft: "0.5rem" }}>Has Cover Letter</span>}
+                                    {app.hasResume && (
+                                        <a 
+                                            href={app.externalResumeUrl || `/api/admin/applications/${app.id}/resume`} 
+                                            download={app.externalResumeUrl ? `resume-${app.name.replace(/\s+/g, '-')}` : undefined}
+                                            style={{ color: "#2563eb", textDecoration: "underline", marginRight: "0.5rem", fontWeight: 600 }}
+                                        >
+                                            Resume
+                                        </a>
+                                    )}
+                                    {app.hasCoverLetter && <span style={{ fontSize: "0.875rem", color: "#475569", marginLeft: "0.5rem" }}>Has Cover Letter</span>}
                                 </td>
                                 <td style={{ padding: "1rem" }}>
                                     <span style={{
@@ -95,9 +106,9 @@ export default async function ApplicationsAdminPage() {
                                 </td>
                                 <td style={{ padding: "1rem" }}>
                                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                                        <a href={`/admin/applications/${app.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
+                                        <Link href={`/admin/applications/${app.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
                                             Edit Details
-                                        </a>
+                                        </Link>
                                         <form action={deleteApplication}>
                                             <input type="hidden" name="applicationId" value={app.id} />
                                             <button

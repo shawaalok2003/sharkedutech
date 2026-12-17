@@ -18,12 +18,27 @@ export function JobCarousel({ jobs = [] }: { jobs?: any[] }) {
         const container = carouselRef.current;
         if (!container || posterJobs.length <= 1) return;
 
-        let animId: number;
+        let animId: number | null = null;
+        let halfWidth = container.scrollWidth / 2;
+        let isVisible = true;
         const speed = 0.75; // smooth continuous banner speed (px per frame)
 
+        const updateWidth = () => {
+            halfWidth = container.scrollWidth / 2;
+        };
+
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateWidth) : null;
+        ro?.observe(container);
+
+        const io = typeof IntersectionObserver !== 'undefined'
+            ? new IntersectionObserver(([entry]) => {
+                isVisible = entry.isIntersecting;
+            }, { threshold: 0.05 })
+            : null;
+        io?.observe(container);
+
         const tick = () => {
-            if (!isPausedRef.current && container) {
-                const halfWidth = container.scrollWidth / 2;
+            if (isVisible && !document.hidden && !isPausedRef.current && container) {
                 container.scrollLeft += speed;
                 if (halfWidth > 0 && container.scrollLeft >= halfWidth) {
                     container.scrollLeft -= halfWidth;
@@ -33,7 +48,11 @@ export function JobCarousel({ jobs = [] }: { jobs?: any[] }) {
         };
 
         animId = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(animId);
+        return () => {
+            if (animId !== null) cancelAnimationFrame(animId);
+            ro?.disconnect();
+            io?.disconnect();
+        };
     }, [posterJobs.length]);
 
     const scrollLeft = () => {
@@ -80,6 +99,8 @@ export function JobCarousel({ jobs = [] }: { jobs?: any[] }) {
                                         src={encodeURI(job.posterUrl)}
                                         alt={job.title}
                                         className={styles.posterImage}
+                                        loading="lazy"
+                                        decoding="async"
                                     />
 
                                     <div className={styles.gradientOverlay}></div>

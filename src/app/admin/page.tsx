@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { LiveVideosAdminSection } from "@/components/admin/LiveVideosAdminSection";
+import { LiveVideosAdminSection, LiveVideo, LiveVideoStats } from "@/components/admin/LiveVideosAdminSection";
 
 export const dynamic = "force-dynamic";
 
@@ -22,35 +23,81 @@ export default async function AdminDashboard() {
     const hasUsers = isSuper || userPerms.includes('manage_users');
     const hasVideos = isSuper || userPerms.includes('manage_videos');
 
-    let userCount = 0, jobCount = 0, applicationCount = 0, collegeCount = 0, courseCount = 0, admissionCount = 0, inquiryCount = 0, consentCount = 0, liveVideoCount = 0, liveNowCount = 0;
+    let userCount = 0, jobCount = 0, applicationCount = 0, collegeCount = 0, courseCount = 0, admissionCount = 0, inquiryCount = 0, consentCount = 0;
+    let initialVideos: LiveVideo[] = [];
+    let initialVideoStats: LiveVideoStats = { total: 0, liveNow: 0, upcoming: 0, recorded: 0 };
+
     try {
         const [
-            uC, jC, aC, colC, crsC, admC, inqC, csC, lvC, lnC
+            uC, jC, aC, csC, colC, inqC, crsC, admC, rawVideos
         ] = await Promise.all([
-            prisma.user.count(),
-            prisma.job.count(),
-            prisma.application.count(),
-            prisma.college.count(),
-            prisma.course.count(),
-            prisma.admissionApplication.count(),
-            prisma.collegePartnerInquiry.count(),
-            prisma.candidateConsentForm.count(),
-            prisma.liveVideo.count(),
-            prisma.liveVideo.count({ where: { isLiveNow: true } })
+            hasUsers ? prisma.user.count() : Promise.resolve(0),
+            hasJobs ? prisma.job.count() : Promise.resolve(0),
+            hasJobs ? prisma.application.count() : Promise.resolve(0),
+            hasJobs ? prisma.candidateConsentForm.count() : Promise.resolve(0),
+            hasColleges ? prisma.college.count() : Promise.resolve(0),
+            hasColleges ? prisma.collegePartnerInquiry.count() : Promise.resolve(0),
+            hasAdmissions ? prisma.course.count() : Promise.resolve(0),
+            hasAdmissions ? prisma.admissionApplication.count() : Promise.resolve(0),
+            hasVideos
+                ? prisma.liveVideo.findMany({
+                    orderBy: [
+                        { isLiveNow: 'desc' },
+                        { order: 'asc' },
+                        { createdAt: 'desc' }
+                    ]
+                })
+                : Promise.resolve([])
         ]);
         userCount = uC;
         jobCount = jC;
         applicationCount = aC;
+        consentCount = csC;
         collegeCount = colC;
+        inquiryCount = inqC;
         courseCount = crsC;
         admissionCount = admC;
-        inquiryCount = inqC;
-        consentCount = csC;
-        liveVideoCount = lvC;
-        liveNowCount = lnC;
+
+        if (hasVideos && Array.isArray(rawVideos)) {
+            let liveNow = 0, upcoming = 0, recorded = 0;
+            initialVideos = rawVideos.map((v) => {
+                if (v.isLiveNow) liveNow++;
+                if (v.status === 'UPCOMING') upcoming++;
+                else if (v.status === 'RECORDED') recorded++;
+                return {
+                    id: v.id,
+                    title: v.title,
+                    description: v.description,
+                    category: v.category || 'Live Session',
+                    videoType: v.videoType,
+                    youtubeUrl: v.youtubeUrl,
+                    youtubeId: v.youtubeId,
+                    videoUrl: v.videoUrl,
+                    thumbnailUrl: v.thumbnailUrl,
+                    status: v.status,
+                    isLiveNow: v.isLiveNow,
+                    isFeatured: v.isFeatured,
+                    duration: v.duration,
+                    speakerName: v.speakerName,
+                    speakerTitle: v.speakerTitle,
+                    scheduledAt: v.scheduledAt ? v.scheduledAt.toISOString() : null,
+                    viewsCount: v.viewsCount,
+                    createdAt: v.createdAt.toISOString(),
+                };
+            });
+            initialVideoStats = {
+                total: rawVideos.length,
+                liveNow,
+                upcoming,
+                recorded,
+            };
+        }
     } catch (e) {
         console.error('[AdminDashboard] DB error:', e);
     }
+
+    const liveVideoCount = initialVideoStats.total;
+    const liveNowCount = initialVideoStats.liveNow;
 
     return (
         <div>
@@ -62,9 +109,9 @@ export default async function AdminDashboard() {
                     </p>
                 </div>
                 {hasJobs && (
-                    <a href="/admin/approvals">
+                    <Link href="/admin/approvals">
                         <Button>Manage Approvals</Button>
-                    </a>
+                    </Link>
                 )}
             </div>
 
@@ -100,7 +147,7 @@ export default async function AdminDashboard() {
                             </CardContent>
                         </Card>
 
-                        <a href="/admin/consent-forms" style={{ textDecoration: 'none' }}>
+                        <Link href="/admin/consent-forms" style={{ textDecoration: 'none' }}>
                             <Card style={{ background: '#ffffff', border: '1px solid #bfdbfe', borderTop: '4px solid #002147', borderRadius: '1rem', cursor: 'pointer', transition: 'transform 0.2s ease' }}>
                                 <CardHeader>
                                     <CardTitle style={{ fontSize: '1.1rem', color: '#002147', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -112,12 +159,12 @@ export default async function AdminDashboard() {
                                     <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#002147' }}>{consentCount}</div>
                                 </CardContent>
                             </Card>
-                        </a>
+                        </Link>
                     </>
                 )}
 
                 {hasVideos && (
-                    <a href="/admin/live-videos" style={{ textDecoration: 'none' }}>
+                    <Link href="/admin/live-videos" style={{ textDecoration: 'none' }}>
                         <Card style={{
                             background: liveNowCount > 0 ? 'linear-gradient(135deg, #ffffff 0%, #fef2f2 100%)' : '#ffffff',
                             border: liveNowCount > 0 ? '1px solid #fca5a5' : '1px solid #e2e8f0',
@@ -137,7 +184,7 @@ export default async function AdminDashboard() {
                                         borderRadius: '4px',
                                         fontWeight: 700
                                     }}>
-                                        {liveNowCount > 0 ? '🔴 LIVE NOW' : 'Manage &rarr;'}
+                                        {liveNowCount > 0 ? '🔴 LIVE NOW' : 'Manage →'}
                                     </span>
                                 </CardTitle>
                             </CardHeader>
@@ -147,7 +194,7 @@ export default async function AdminDashboard() {
                                 </div>
                             </CardContent>
                         </Card>
-                    </a>
+                    </Link>
                 )}
 
                 {hasColleges && (
@@ -198,7 +245,7 @@ export default async function AdminDashboard() {
             {/* Embedded Live Streaming & Video Manager in Main Admin Panel */}
             {hasVideos && (
                 <div style={{ marginTop: '2.5rem', paddingTop: '2rem', borderTop: '2px solid #e2e8f0' }}>
-                    <LiveVideosAdminSection />
+                    <LiveVideosAdminSection initialVideos={initialVideos} initialStats={initialVideoStats} />
                 </div>
             )}
         </div>

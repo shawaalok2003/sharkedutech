@@ -1,22 +1,26 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { serverCache } from '@/lib/serverCache';
 
-let serverJobsCache: { data: any; timestamp: number } | null = null;
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
     const category = searchParams.get('category');
 
-    // Return cached response instantly if cache is fresh (< 15 seconds) and no filter params
-    if (!type && !category && serverJobsCache && (Date.now() - serverJobsCache.timestamp < 15000)) {
-        return NextResponse.json(serverJobsCache.data, {
-            headers: {
-                'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=59'
-            }
-        });
+    if (!type && !category) {
+        const cached = serverCache.get<any[]>('jobs:all', 15000);
+        if (cached) {
+            return NextResponse.json(cached, {
+                headers: {
+                    'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=59'
+                }
+            });
+        }
     }
 
     // Build query based on status/filters
@@ -36,7 +40,7 @@ export async function GET(request: Request) {
         });
 
         if (!type && !category) {
-            serverJobsCache = { data: jobs, timestamp: Date.now() };
+            serverCache.set('jobs:all', jobs);
         }
 
         return NextResponse.json(jobs, {
@@ -79,8 +83,10 @@ export async function POST(request: Request) {
             },
         });
 
-        // Invalidate server cache on new job creation
-        serverJobsCache = null;
+        serverCache.invalidate('jobs:');
+        revalidatePath('/');
+        revalidatePath('/jobs');
+        revalidatePath('/admin/jobs');
 
         return NextResponse.json(job);
     } catch (error) {

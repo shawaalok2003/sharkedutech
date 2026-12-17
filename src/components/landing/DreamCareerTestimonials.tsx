@@ -49,7 +49,7 @@ export function DreamCareerTestimonials() {
                             </div>
 
                             <div className={styles.userRow}>
-                                <img src={item.avatar} alt={item.name} className={styles.avatar} />
+                                <img src={item.avatar} alt={item.name} className={styles.avatar} loading="lazy" decoding="async" />
                                 <div>
                                     <div className={styles.userName}>{item.name}</div>
                                     <div className={styles.userRole}>{item.role}</div>

@@ -116,6 +116,7 @@ export function HeroGalleryCarousel() {
                 src={encodedSrc} 
                 alt={activeSlide.title}
                 className={styles.heroCarouselImg}
+                decoding="async"
             />
 
             {/* Bottom Caption Overlay */}

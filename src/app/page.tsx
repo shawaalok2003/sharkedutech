@@ -14,7 +14,7 @@ import { Footer } from "@/components/layout/Footer";
 import { prisma } from "@/lib/prisma";
 import { ensureOpportunitiesSeeded, OPPORTUNITIES_DATA } from "@/lib/seedOpportunities";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function Home() {
   let topJobs: any[] = [];
@@ -29,12 +29,39 @@ export default async function Home() {
           status: 'Active',
           posterUrl: { not: null }
         },
-        include: { employer: true },
+        select: {
+          id: true,
+          title: true,
+          companyName: true,
+          type: true,
+          location: true,
+          posterUrl: true,
+          description: true,
+          createdAt: true,
+        },
         take: 100,
         orderBy: { createdAt: 'desc' }
       }),
       prisma.liveVideo.findMany({
         where: { isFeatured: true },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          category: true,
+          videoType: true,
+          youtubeUrl: true,
+          youtubeId: true,
+          videoUrl: true,
+          thumbnailUrl: true,
+          status: true,
+          isLiveNow: true,
+          isFeatured: true,
+          duration: true,
+          speakerName: true,
+          speakerTitle: true,
+          viewsCount: true,
+        },
         orderBy: [
           { isLiveNow: 'desc' },
           { order: 'asc' },

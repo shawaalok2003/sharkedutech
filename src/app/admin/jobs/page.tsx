@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { formatJobDate } from "@/lib/dateUtils";
 import { DeleteJobButton } from "@/components/admin/DeleteJobButton";
+import { serverCache } from "@/lib/serverCache";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +12,7 @@ async function updateJobStatus(formData: FormData) {
     const jobId = formData.get("jobId") as string;
     const status = formData.get("status") as string;
     await prisma.job.update({ where: { id: jobId }, data: { status } });
+    serverCache.invalidate("jobs:");
     revalidatePath("/admin/jobs");
 }
 
@@ -25,6 +28,7 @@ async function deleteJob(formData: FormData) {
     } catch (e) {
         console.error("Failed to delete job", e);
     }
+    serverCache.invalidate("jobs:");
     revalidatePath("/admin/jobs");
     revalidatePath("/jobs");
     revalidatePath("/");
@@ -35,13 +39,35 @@ async function toggleTopOpportunity(formData: FormData) {
     const jobId = formData.get("jobId") as string;
     const current = formData.get("current") === "true";
     await prisma.job.update({ where: { id: jobId }, data: { isTopOpportunity: !current } });
+    serverCache.invalidate("jobs:");
     revalidatePath("/admin/jobs");
 }
 
 export default async function JobsAdminPage() {
     const jobs = await prisma.job.findMany({
         orderBy: { createdAt: "desc" },
-        include: { employer: true, applications: true }
+        select: {
+            id: true,
+            title: true,
+            companyName: true,
+            type: true,
+            location: true,
+            status: true,
+            posterUrl: true,
+            isTopOpportunity: true,
+            createdAt: true,
+            employer: {
+                select: {
+                    companyName: true,
+                    name: true,
+                },
+            },
+            _count: {
+                select: {
+                    applications: true,
+                },
+            },
+        },
     });
 
     return (
@@ -51,9 +77,9 @@ export default async function JobsAdminPage() {
                     <h1 style={{ fontSize: "1.875rem", fontWeight: 700, color: "var(--primary)" }}>Manage Jobs</h1>
                     <p style={{ color: "var(--muted-foreground)" }}>View, edit status, and manage posted opportunities.</p>
                 </div>
-                <a href="/admin/jobs/new" style={{ padding: "0.5rem 1rem", backgroundColor: "#0f172a", color: "white", borderRadius: "6px", textDecoration: "none", fontWeight: 500 }}>
+                <Link href="/admin/jobs/new" style={{ padding: "0.5rem 1rem", backgroundColor: "#0f172a", color: "white", borderRadius: "6px", textDecoration: "none", fontWeight: 500 }}>
                     + Post Job
-                </a>
+                </Link>
             </div>
 
             {/* Newly Posted Opportunity Cards View */}
@@ -87,6 +113,8 @@ export default async function JobsAdminPage() {
                                         <img 
                                             src={encodeURI(job.posterUrl)} 
                                             alt={job.title}
+                                            loading="lazy"
+                                            decoding="async"
                                             style={{ width: "100%", height: "100%", objectFit: "cover" }} 
                                         />
                                         <div style={{ position: "absolute", top: "0.75rem", right: "0.75rem", background: "rgba(0,23,54,0.85)", backdropFilter: "blur(8px)", color: "#ffffff", padding: "0.25rem 0.65rem", borderRadius: "999px", fontSize: "0.75rem", fontWeight: 700, border: "1px solid rgba(255,255,255,0.2)" }}>
@@ -129,7 +157,7 @@ export default async function JobsAdminPage() {
                                         </div>
                                     )}
                                     <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "#0f172a", margin: "0 0 0.35rem 0", lineHeight: 1.3 }}>
-                                        <a href={`/admin/jobs/${job.id}`} style={{ color: "#0f172a", textDecoration: "none" }}>{job.title}</a>
+                                        <Link href={`/admin/jobs/${job.id}`} style={{ color: "#0f172a", textDecoration: "none" }}>{job.title}</Link>
                                     </h3>
                                     <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#64748b", marginBottom: "0.5rem" }}>
                                         {job.companyName || job.employer?.companyName || job.employer?.name || "Hospitality Partner"}
@@ -145,15 +173,15 @@ export default async function JobsAdminPage() {
 
                                     <div style={{ marginTop: "auto", paddingTop: "0.75rem", borderTop: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                         <span style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                                            <strong>{job.applications.length}</strong> applications
+                                            <strong>{job._count.applications}</strong> applications
                                         </span>
                                         <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
                                             <a href={`/jobs/${job.id}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: "0.78rem", color: "#2563eb", background: "#f8fafc", padding: "0.35rem 0.65rem", borderRadius: "6px", textDecoration: "none", fontWeight: 600, border: "1px solid #e2e8f0" }}>
                                                 View ↗
                                             </a>
-                                            <a href={`/admin/jobs/${job.id}`} style={{ fontSize: "0.78rem", color: "#ffffff", background: "#0f172a", padding: "0.35rem 0.65rem", borderRadius: "6px", textDecoration: "none", fontWeight: 600 }}>
+                                            <Link href={`/admin/jobs/${job.id}`} style={{ fontSize: "0.78rem", color: "#ffffff", background: "#0f172a", padding: "0.35rem 0.65rem", borderRadius: "6px", textDecoration: "none", fontWeight: 600 }}>
                                                 Edit
-                                            </a>
+                                            </Link>
                                             <form action={deleteJob} style={{ margin: 0 }}>
                                                 <input type="hidden" name="jobId" value={job.id} />
                                                 <DeleteJobButton jobTitle={job.title} />
@@ -186,7 +214,7 @@ export default async function JobsAdminPage() {
                             <tr key={job.id} style={{ borderBottom: "1px solid #eee" }}>
                                 <td style={{ padding: "1rem" }}>
                                     <div style={{ fontWeight: 600 }}>
-                                        <a href={`/admin/jobs/${job.id}`} style={{ color: "#2563eb", textDecoration: "none" }}>{job.title}</a>
+                                        <Link href={`/admin/jobs/${job.id}`} style={{ color: "#2563eb", textDecoration: "none" }}>{job.title}</Link>
                                     </div>
                                     <div style={{ fontSize: "0.875rem", color: "#64748b" }}>{job.employer?.companyName || job.employer?.name || "Unknown Employer"}</div>
                                 </td>
@@ -200,9 +228,9 @@ export default async function JobsAdminPage() {
                                     <div style={{ fontSize: "0.875rem", color: "#64748b" }}>{job.location}</div>
                                 </td>
                                 <td style={{ padding: "1rem", fontWeight: "bold" }}>
-                                    <a href={`/admin/jobs/${job.id}#applications`} style={{ color: "#2563eb", textDecoration: "underline" }}>
-                                        {job.applications.length}
-                                    </a>
+                                    <Link href={`/admin/jobs/${job.id}#applications`} style={{ color: "#2563eb", textDecoration: "underline" }}>
+                                        {job._count.applications}
+                                    </Link>
                                 </td>
                                 <td style={{ padding: "1rem" }}>
                                     <span style={{
@@ -276,9 +304,9 @@ export default async function JobsAdminPage() {
                                 </td>
                                 <td style={{ padding: "1rem" }}>
                                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                                        <a href={`/admin/jobs/${job.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
+                                        <Link href={`/admin/jobs/${job.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
                                             Edit Details
-                                        </a>
+                                        </Link>
                                         <form action={deleteJob}>
                                             <input type="hidden" name="jobId" value={job.id} />
                                             <DeleteJobButton jobTitle={job.title} style={{ padding: "0.4rem 0.8rem", borderRadius: "4px", fontSize: "0.875rem", fontWeight: 500 }} />

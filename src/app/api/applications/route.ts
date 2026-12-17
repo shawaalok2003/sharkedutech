@@ -111,14 +111,14 @@ export async function POST(request: Request) {
             }
         });
 
-        // Send confirmation email
+        // Send confirmation email asynchronously without blocking response
         if (user?.email) {
-            await sendJobApplicationEmail(
+            sendJobApplicationEmail(
                 user.email,
                 user.name || "Candidate",
                 application.job.title,
                 application.job.employer.companyName || "Shark Edutech Partner"
-            );
+            ).catch(err => console.error("Failed to dispatch job application email:", err));
         }
 
         return NextResponse.json(application);

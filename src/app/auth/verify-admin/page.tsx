@@ -74,7 +74,7 @@ function VerifyAdminForm() {
             if (res.ok && data.success) {
                 setSuccessMessage(data.message);
                 setTimeout(() => {
-                    router.push('/auth/signin?verified=true');
+                    router.push('/admin/login?verified=true');
                 }, 2000);
             } else {
                 setError(data.error || 'Failed to activate admin account.');

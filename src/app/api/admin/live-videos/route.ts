@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getServerSession } from "next-auth";
 import { prisma } from '@/lib/prisma';
 import { authOptions } from "@/lib/auth";
 import { extractYouTubeId, getYouTubeThumbnail } from '@/lib/videoUtils';
+import { serverCache } from '@/lib/serverCache';
 
 export async function GET(request: Request) {
     const session = await getServerSession(authOptions as any);
@@ -34,19 +36,57 @@ export async function GET(request: Request) {
             ];
         }
 
-        const videos = await prisma.liveVideo.findMany({
-            where,
-            orderBy: [
-                { isLiveNow: 'desc' },
-                { order: 'asc' },
-                { createdAt: 'desc' }
-            ]
-        });
+        const isUnfiltered = (!status || status === 'ALL') && !search;
 
-        const totalCount = await prisma.liveVideo.count();
-        const liveNowCount = await prisma.liveVideo.count({ where: { isLiveNow: true } });
-        const upcomingCount = await prisma.liveVideo.count({ where: { status: 'UPCOMING' } });
-        const recordedCount = await prisma.liveVideo.count({ where: { status: 'RECORDED' } });
+        if (isUnfiltered) {
+            const videos = await prisma.liveVideo.findMany({
+                orderBy: [
+                    { isLiveNow: 'desc' },
+                    { order: 'asc' },
+                    { createdAt: 'desc' }
+                ]
+            });
+
+            let liveNowCount = 0, upcomingCount = 0, recordedCount = 0;
+            for (const v of videos) {
+                if (v.isLiveNow) liveNowCount++;
+                if (v.status === 'UPCOMING') upcomingCount++;
+                else if (v.status === 'RECORDED') recordedCount++;
+            }
+
+            return NextResponse.json({
+                videos,
+                stats: {
+                    total: videos.length,
+                    liveNow: liveNowCount,
+                    upcoming: upcomingCount,
+                    recorded: recordedCount
+                }
+            });
+        }
+
+        const [videos, groupedStats] = await Promise.all([
+            prisma.liveVideo.findMany({
+                where,
+                orderBy: [
+                    { isLiveNow: 'desc' },
+                    { order: 'asc' },
+                    { createdAt: 'desc' }
+                ]
+            }),
+            prisma.liveVideo.groupBy({
+                by: ['status', 'isLiveNow'],
+                _count: { _all: true }
+            })
+        ]);
+
+        let totalCount = 0, liveNowCount = 0, upcomingCount = 0, recordedCount = 0;
+        for (const g of groupedStats) {
+            totalCount += g._count._all;
+            if (g.isLiveNow) liveNowCount += g._count._all;
+            if (g.status === 'UPCOMING') upcomingCount += g._count._all;
+            else if (g.status === 'RECORDED') recordedCount += g._count._all;
+        }
 
         return NextResponse.json({
             videos,
@@ -135,6 +175,10 @@ export async function POST(request: Request) {
                 speakerTitle: speakerTitle ? speakerTitle.trim() : null
             }
         });
+
+        serverCache.invalidate('live-videos:');
+        revalidatePath('/');
+        revalidatePath('/admin');
 
         return NextResponse.json({
             success: true,

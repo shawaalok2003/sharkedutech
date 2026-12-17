@@ -5,6 +5,7 @@ import Link from "next/link";
 import JobImageUploader from "../new/JobImageUploader";
 import { formatJobDate } from "@/lib/dateUtils";
 import { DeleteJobButton } from "@/components/admin/DeleteJobButton";
+import { serverCache } from "@/lib/serverCache";
 
 async function deleteJobFromEdit(formData: FormData) {
     "use server";
@@ -14,6 +15,7 @@ async function deleteJobFromEdit(formData: FormData) {
         prisma.application.deleteMany({ where: { jobId: id } }),
         prisma.job.delete({ where: { id } })
     ]);
+    serverCache.invalidate("jobs:");
     revalidatePath("/admin/jobs");
     revalidatePath("/jobs");
     revalidatePath("/");
@@ -46,6 +48,7 @@ async function updateJob(formData: FormData) {
         }
     });
 
+    serverCache.invalidate("jobs:");
     revalidatePath("/admin/jobs");
     revalidatePath(`/admin/jobs/${id}`);
     revalidatePath("/");

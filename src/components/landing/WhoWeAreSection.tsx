@@ -29,6 +29,8 @@ export function WhoWeAreSection() {
                             src="/hero/jw marriot sahar.jpg" 
                             alt="JW Marriott Mumbai Sahar - 5-Star Hotel Partner" 
                             className={styles.image}
+                            loading="lazy"
+                            decoding="async"
                         />
                     </div>
                 </div>

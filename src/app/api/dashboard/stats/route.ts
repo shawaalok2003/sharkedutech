@@ -16,69 +16,47 @@ export async function GET() {
 
     const { id: userId, role } = (session as any).user;
 
-    // Allow both EMPLOYER and ADMIN
-    if (role !== 'EMPLOYER' && role !== 'ADMIN') {
+    // Allow both EMPLOYER and ADMIN / SUPER_ADMIN
+    if (role !== 'EMPLOYER' && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     try {
-        let activeJobsCount, totalApplicants, recentJobs;
+        let activeJobsCount = 0, totalApplicants = 0, recentJobs: any[] = [];
 
-        if (role === 'ADMIN') {
+        if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
             // Admin sees GLOBAL stats
-            activeJobsCount = await prisma.job.count({
-                where: { status: 'Active' }
-            });
-
-            // Count total applications across ALL jobs
-            totalApplicants = await prisma.application.count();
-
-            // Recent jobs from ALL employers
-            recentJobs = await prisma.job.findMany({
-                orderBy: { createdAt: 'desc' },
-                take: 5,
-                include: {
-                    _count: { select: { applications: true } },
-                    employer: { select: { name: true } } // Include employer name for admin
-                }
-            });
-
+            [activeJobsCount, totalApplicants, recentJobs] = await Promise.all([
+                prisma.job.count({ where: { status: 'Active' } }),
+                prisma.application.count(),
+                prisma.job.findMany({
+                    orderBy: { createdAt: 'desc' },
+                    take: 5,
+                    include: {
+                        _count: { select: { applications: true } },
+                        employer: { select: { name: true } }
+                    }
+                })
+            ]);
         } else {
             // Employer sees OWN stats
-            activeJobsCount = await prisma.job.count({
-                where: { employerId: userId, status: 'Active' }
-            });
-
-            const jobsWithApps = await prisma.job.findMany({
-                where: { employerId: userId },
-                include: { _count: { select: { applications: true } } }
-            });
-
-            totalApplicants = jobsWithApps.reduce((acc: number, job) => acc + job._count.applications, 0);
-
-            recentJobs = await prisma.job.findMany({
-                where: { employerId: userId },
-                orderBy: { createdAt: 'desc' },
-                take: 3,
-                include: { _count: { select: { applications: true } } }
-            });
+            [activeJobsCount, totalApplicants, recentJobs] = await Promise.all([
+                prisma.job.count({ where: { employerId: userId, status: 'Active' } }),
+                prisma.application.count({ where: { job: { employerId: userId } } }),
+                prisma.job.findMany({
+                    where: { employerId: userId },
+                    orderBy: { createdAt: 'desc' },
+                    take: 3,
+                    include: { _count: { select: { applications: true } } }
+                })
+            ]);
         }
 
         return NextResponse.json({
             stats: {
                 activeJobs: activeJobsCount,
                 totalApplicants,
-                shortlisted: 0 // Placeholder
-            },
-            recentJobs
-        });
-
-
-        return NextResponse.json({
-            stats: {
-                activeJobs: activeJobsCount,
-                totalApplicants,
-                shortlisted: 0 // Placeholder logic for now
+                shortlisted: 0
             },
             recentJobs
         });

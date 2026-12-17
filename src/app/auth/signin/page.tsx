@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import OTPInput from "@/components/auth/OTPInput";
-import { signIn } from "next-auth/react";
+import { signIn, signOut } from "next-auth/react";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 
 type AuthStep = 'method' | 'password' | 'otp-email' | 'otp-verify';
@@ -17,6 +17,12 @@ function SignInContent() {
     const isCandidate = type === 'candidate';
     const isEmployer = type === 'employer';
     const isAdmin = type === 'admin';
+
+    useEffect(() => {
+        if (isAdmin) {
+            router.replace("/admin/login");
+        }
+    }, [isAdmin, router]);
 
     const [authStep, setAuthStep] = useState<AuthStep>('password');
     const [email, setEmail] = useState("");
@@ -56,7 +62,10 @@ function SignInContent() {
             const userRole = session?.user?.role;
 
             if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') {
-                router.push("/admin");
+                await signOut({ redirect: false });
+                setError("Invalid email or password");
+                setLoading(false);
+                return;
             } else if (userRole === 'COLLEGE') {
                 router.push("/admissions/college");
             } else if (userRole === 'EMPLOYER') {
@@ -137,7 +146,10 @@ function SignInContent() {
 
             const role = userData.role;
             if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
-                router.push("/admin");
+                await signOut({ redirect: false });
+                setError("Invalid credentials");
+                setLoading(false);
+                return;
             } else if (role === 'COLLEGE') {
                 router.push("/admissions/college");
             } else if (role === 'EMPLOYER') {
@@ -170,6 +182,10 @@ function SignInContent() {
         setOtp("");
         await handleSendOTP(new Event('submit') as any);
     };
+
+    if (isAdmin) {
+        return null;
+    }
 
     return (
         <AuthLayout title={title} subtitle={subtitle}>

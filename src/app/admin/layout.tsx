@@ -31,13 +31,16 @@ export default function AdminLayout({
     const pathname = usePathname();
     const [clientPermissions, setClientPermissions] = useState<string | null>(null);
 
+    const isAdminLoginRoute = pathname === "/admin/login";
+
     const user = session?.user as any;
     const role = user?.role;
     const isSuper = role === "SUPER_ADMIN" || user?.email === "admin@shark.com";
 
-    // Auto-refresh session permissions for existing active sessions
+    // Auto-refresh session permissions only if missing (undefined) on existing active sessions
     useEffect(() => {
-        if (session?.user && role === "ADMIN" && !user?.adminPermissions) {
+        if (isAdminLoginRoute) return;
+        if (session?.user && role === "ADMIN" && user?.adminPermissions === undefined) {
             fetch('/api/auth/session')
                 .then(res => res.json())
                 .then(data => {
@@ -47,7 +50,11 @@ export default function AdminLayout({
                 })
                 .catch(err => console.error("Session refresh error:", err));
         }
-    }, [session, role, user]);
+    }, [isAdminLoginRoute, session, role, user]);
+
+    if (isAdminLoginRoute) {
+        return <>{children}</>;
+    }
 
     const activePermStr = typeof user?.adminPermissions === "string"
         ? user.adminPermissions

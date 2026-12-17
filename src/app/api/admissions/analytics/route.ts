@@ -33,27 +33,19 @@ export async function GET(request: Request) {
         collegeId = college.id;
     }
 
-    const totalApplications = await prisma.admissionApplication.count({
-        where: collegeId ? { collegeId } : undefined
+    const grouped = await prisma.admissionApplication.groupBy({
+        by: ["status"],
+        where: collegeId ? { collegeId } : undefined,
+        _count: { _all: true },
     });
-    const pending = await prisma.admissionApplication.count({
-        where: {
-            ...(collegeId ? { collegeId } : {}),
-            status: "Pending"
-        }
-    });
-    const shortlisted = await prisma.admissionApplication.count({
-        where: {
-            ...(collegeId ? { collegeId } : {}),
-            status: "Shortlisted"
-        }
-    });
-    const accepted = await prisma.admissionApplication.count({
-        where: {
-            ...(collegeId ? { collegeId } : {}),
-            status: "Accepted"
-        }
-    });
+
+    let totalApplications = 0, pending = 0, shortlisted = 0, accepted = 0;
+    for (const row of grouped) {
+        totalApplications += row._count._all;
+        if (row.status === "Pending") pending += row._count._all;
+        else if (row.status === "Shortlisted") shortlisted += row._count._all;
+        else if (row.status === "Accepted") accepted += row._count._all;
+    }
 
     return NextResponse.json({
         totalApplications,

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -54,7 +55,19 @@ async function deleteCollege(formData: FormData) {
 export default async function CollegesAdminPage() {
     const colleges = await prisma.college.findMany({
         orderBy: { createdAt: "desc" },
-        include: { courses: true, applications: true }
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            location: true,
+            establishedYear: true,
+            courses: {
+                select: {
+                    id: true,
+                    title: true,
+                },
+            },
+        },
     });
 
     return (
@@ -64,9 +77,9 @@ export default async function CollegesAdminPage() {
                     <h1 style={{ fontSize: "1.875rem", fontWeight: 700, color: "var(--primary)" }}>Manage Colleges</h1>
                     <p style={{ color: "var(--muted-foreground)" }}>View, edit details, and remove colleges and their nested courses.</p>
                 </div>
-                <a href="/admin/colleges/new" style={{ padding: "0.5rem 1rem", backgroundColor: "#0f172a", color: "white", borderRadius: "6px", textDecoration: "none", fontWeight: 500 }}>
+                <Link href="/admin/colleges/new" style={{ padding: "0.5rem 1rem", backgroundColor: "#0f172a", color: "white", borderRadius: "6px", textDecoration: "none", fontWeight: 500 }}>
                     + Create College
-                </a>
+                </Link>
             </div>
 
             <div style={{ overflowX: "auto", backgroundColor: "white", borderRadius: "8px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}>
@@ -114,9 +127,9 @@ export default async function CollegesAdminPage() {
                                 </td>
                                 <td style={{ padding: "1rem" }}>
                                     <div style={{ display: "flex", gap: "0.5rem" }}>
-                                        <a href={`/admin/colleges/${college.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
+                                        <Link href={`/admin/colleges/${college.id}`} style={{ padding: "0.4rem 0.8rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "4px", textDecoration: "none", fontSize: "0.875rem" }}>
                                             Edit Details
-                                        </a>
+                                        </Link>
                                         <form action={deleteCollege}>
                                             <input type="hidden" name="collegeId" value={college.id} />
                                             <button

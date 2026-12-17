@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { ResetLinkButton } from "@/components/admin/ResetLinkButton";
@@ -109,6 +110,14 @@ async function generateResetLink(formData: FormData) {
 export default async function UsersAdminPage() {
     const users = await prisma.user.findMany({
         orderBy: { createdAt: "desc" },
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            createdAt: true,
+            resetToken: true,
+        },
     });
 
     return (
@@ -118,9 +127,9 @@ export default async function UsersAdminPage() {
                     <h1 style={{ fontSize: "1.875rem", fontWeight: 700, color: "var(--primary)" }}>Manage Users</h1>
                     <p style={{ color: "var(--muted-foreground)" }}>View, edit roles, and remove users.</p>
                 </div>
-                <a href="/admin/users/new" style={{ padding: "0.5rem 1rem", backgroundColor: "#0f172a", color: "white", borderRadius: "6px", textDecoration: "none", fontWeight: 500, whiteSpace: "nowrap" }}>
+                <Link href="/admin/users/new" style={{ padding: "0.5rem 1rem", backgroundColor: "#0f172a", color: "white", borderRadius: "6px", textDecoration: "none", fontWeight: 500, whiteSpace: "nowrap" }}>
                     + Create User
-                </a>
+                </Link>
             </div>
 
             <div style={{ overflowX: "auto", backgroundColor: "white", borderRadius: "12px", boxShadow: "0 4px 12px rgba(0,0,0,0.04)", border: "1px solid #e2e8f0", maxWidth: "100%" }}>
@@ -162,9 +171,9 @@ export default async function UsersAdminPage() {
                                 </td>
                                 <td style={{ padding: "0.75rem 0.65rem" }}>
                                     <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
-                                        <a href={`/admin/users/${user.id}`} style={{ padding: "0.35rem 0.65rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "6px", textDecoration: "none", fontSize: "0.8rem", fontWeight: 600 }}>
+                                        <Link href={`/admin/users/${user.id}`} style={{ padding: "0.35rem 0.65rem", backgroundColor: "#e2e8f0", color: "#0f172a", borderRadius: "6px", textDecoration: "none", fontSize: "0.8rem", fontWeight: 600 }}>
                                             Edit Details
-                                        </a>
+                                        </Link>
                                         {user.role === 'ADMIN' ? (
                                             <span style={{
                                                 padding: "0.35rem 0.65rem",

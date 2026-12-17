@@ -30,15 +30,24 @@ export async function GET(request: Request) {
             ];
         }
 
-        const forms = await prisma.candidateConsentForm.findMany({
-            where,
-            orderBy: { createdAt: 'desc' }
-        });
+        const [forms, groupedStats] = await Promise.all([
+            prisma.candidateConsentForm.findMany({
+                where,
+                orderBy: { createdAt: 'desc' }
+            }),
+            prisma.candidateConsentForm.groupBy({
+                by: ['status'],
+                _count: { _all: true }
+            })
+        ]);
 
-        const totalCount = await prisma.candidateConsentForm.count();
-        const pendingCount = await prisma.candidateConsentForm.count({ where: { status: 'Pending' } });
-        const approvedCount = await prisma.candidateConsentForm.count({ where: { status: 'Approved' } });
-        const conditionalCount = await prisma.candidateConsentForm.count({ where: { status: 'Conditional (Training Req.)' } });
+        let totalCount = 0, pendingCount = 0, approvedCount = 0, conditionalCount = 0;
+        for (const g of groupedStats) {
+            totalCount += g._count._all;
+            if (g.status === 'Pending') pendingCount += g._count._all;
+            else if (g.status === 'Approved') approvedCount += g._count._all;
+            else if (g.status === 'Conditional (Training Req.)') conditionalCount += g._count._all;
+        }
 
         return NextResponse.json({
             forms,
